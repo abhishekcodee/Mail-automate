@@ -1,0 +1,15 @@
+.env
+.env.*
+!.env.example
+instance/
+uploads/
+secrets/
+credentials.json
+screenshots/
+dist/
+__pycache__/
+**/__pycache__/
+*.pyc
+.git/
+.venv/
+venv/

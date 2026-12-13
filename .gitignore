@@ -1,0 +1,12 @@
+.env
+instance/
+uploads/*
+!uploads/.gitkeep
+credentials.json
+venv/
+__pycache__/
+*.pyc
+secrets/*
+!secrets/README.txt
+.env.server
+dist/

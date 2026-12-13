@@ -1,0 +1,22 @@
+# Web framework
+Flask>=3.0,<4
+python-dotenv>=1.0
+
+# MySQL driver (pure Python, works on Windows without compilers)
+PyMySQL>=1.1
+cryptography>=42
+
+# Excel / CSV import & export
+pandas>=2.1
+openpyxl>=3.1
+
+# Email address validation
+email-validator>=2.1
+
+# Gmail API (OAuth 2.0) - only used if you choose the Gmail API provider
+google-auth>=2.29
+google-auth-oauthlib>=1.2
+google-api-python-client>=2.120
+
+# Production web server (Windows + Linux, single process)
+waitress>=3.0

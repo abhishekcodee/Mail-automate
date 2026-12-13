@@ -1,0 +1,7 @@
+name,email,company,city
+Jane Doe,jane.doe@example.com,Example Ltd,London
+John Smith,john.smith@example.com,Acme Corp,New York
+Priya Patel,priya.patel@example.com,Globex,Mumbai
+Carlos Ruiz,carlos.ruiz@example.com,Initech,Madrid
+Jane Duplicate,JANE.DOE@example.com,Example Ltd,London
+Broken Row,not-an-email,Nowhere,

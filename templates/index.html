@@ -1,0 +1,621 @@
+<!doctype html>
+<html lang="en">
+<head>
+  {% include "_head.html" %}
+  <meta name="csrf-token" content="{{ csrf }}">
+  <title>Email Automation</title>
+</head>
+<body>
+<div class="global-loader" id="globalLoader"></div>
+<div class="app">
+  <!-- ============================================================ SIDEBAR -->
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="brand-logo"><i class="bi bi-send-fill"></i></div>
+      <div><div class="brand-name">Email Automation</div><div class="brand-sub">Localhost edition</div></div>
+    </div>
+    <div class="nav-section">Overview</div>
+    <ul class="side-nav">
+      <li><a href="#dashboard" data-nav="dashboard"><i class="bi bi-grid-1x2"></i>Dashboard</a></li>
+    </ul>
+    <div class="nav-section">Audience</div>
+    <ul class="side-nav">
+      <li><a href="#contacts" data-nav="contacts"><i class="bi bi-people"></i>Contacts</a></li>
+    </ul>
+    <div class="nav-section">Messaging</div>
+    <ul class="side-nav">
+      <li><a href="#campaigns" data-nav="campaigns"><i class="bi bi-megaphone"></i>Campaigns <span class="badge rounded-pill text-bg-primary d-none" id="navRunning"></span></a></li>
+      <li><a href="#templates" data-nav="templates"><i class="bi bi-file-earmark-richtext"></i>Templates</a></li>
+      <li><a href="#automation" data-nav="automation"><i class="bi bi-lightning-charge"></i>Automation</a></li>
+      <li><a href="#logs" data-nav="logs"><i class="bi bi-journal-text"></i>Email Logs</a></li>
+    </ul>
+    <div class="nav-section">Settings</div>
+    <ul class="side-nav">
+      <li><a href="#accounts" data-nav="accounts"><i class="bi bi-envelope-at"></i>Email Accounts</a></li>
+    </ul>
+    <div class="sidebar-footer">
+      <div class="user-card">
+        <div class="avatar">{{ (user.name or 'A')[:1]|upper }}</div>
+        <div class="flex-grow-1 min-w-0">
+          <div class="name">{{ user.name }}</div>
+          <div class="email" title="{{ user.email }}">{{ user.email }}</div>
+        </div>
+        <form method="post" action="{{ url_for('auth.logout') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf }}">
+          <button class="btn btn-icon btn-sm" title="Sign out" type="submit"><i class="bi bi-box-arrow-right"></i></button>
+        </form>
+      </div>
+    </div>
+  </aside>
+  <div class="sidebar-backdrop" onclick="document.body.classList.remove('sidebar-open')"></div>
+
+  <!-- ============================================================ MAIN -->
+  <div class="main">
+    <header class="topbar">
+      <button class="btn btn-light btn-icon d-lg-none" onclick="document.body.classList.toggle('sidebar-open')"><i class="bi bi-list"></i></button>
+      <div class="flex-grow-1 min-w-0">
+        <h1 id="pageTitle">Dashboard</h1>
+        <div class="subtitle d-none d-sm-block" id="pageSubtitle"></div>
+      </div>
+      <button type="button" class="btn btn-light btn-icon" id="themeToggle" title="Switch to dark mode" aria-label="Switch to dark mode" aria-pressed="false"><i class="bi bi-moon-stars"></i></button>
+      <span class="worker-pill d-none d-md-inline-flex" id="workerPill" title="Background sending worker"><span class="dot"></span><span>Worker</span></span>
+      <a href="#campaigns/new" class="btn btn-primary"><i class="bi bi-plus-lg"></i><span class="d-none d-sm-inline">New campaign</span></a>
+    </header>
+
+    <main class="content">
+      <!-- ======================================================== DASHBOARD -->
+      <section class="page" id="page-dashboard">
+        <div id="setupChecklist"></div>
+        <div class="stat-grid mb-4" id="statGrid"></div>
+        <div class="row g-4">
+          <div class="col-xl-8">
+            <div class="card h-100">
+              <div class="card-header"><h2>Sending activity</h2><span class="text-muted small ms-auto">Last 14 days</span></div>
+              <div class="card-body"><div style="height:280px"><canvas id="activityChart"></canvas></div></div>
+            </div>
+          </div>
+          <div class="col-xl-4">
+            <div class="card h-100">
+              <div class="card-header"><h2>Recent activity</h2><a href="#logs" class="ms-auto small">View logs</a></div>
+              <div class="card-body py-2" id="activityList"></div>
+            </div>
+          </div>
+          <div class="col-12">
+            <div class="card">
+              <div class="card-header"><h2>Campaign progress</h2><a href="#campaigns" class="ms-auto small">All campaigns</a></div>
+              <div id="dashCampaigns"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ======================================================== CONTACTS -->
+      <section class="page" id="page-contacts">
+        <div class="row g-4">
+          <div class="col-xxl-9 col-xl-8">
+            <div class="card">
+              <div class="card-header flex-wrap">
+                <div class="toolbar flex-grow-1">
+                  <div class="search-box"><i class="bi bi-search"></i><input class="form-control" id="contactSearch" placeholder="Search email, name or company…"></div>
+                  <select class="form-select w-auto" id="contactStatus">
+                    <option value="">All statuses</option><option value="active">Active</option>
+                    <option value="unsubscribed">Unsubscribed</option><option value="bounced">Bounced</option>
+                  </select>
+                  <select class="form-select w-auto" id="contactGroup"><option value="">All groups</option></select>
+                </div>
+                <div class="toolbar">
+                  <button class="btn btn-light" id="btnExportContacts" title="Export to Excel"><i class="bi bi-download"></i></button>
+                  <button class="btn btn-soft-primary" id="btnImport"><i class="bi bi-upload"></i>Import</button>
+                  <button class="btn btn-primary" id="btnAddContact"><i class="bi bi-person-plus"></i>Add</button>
+                </div>
+              </div>
+              <div class="bulk-bar" id="contactBulk">
+                <strong id="bulkCount">0 selected</strong>
+                <select class="form-select form-select-sm w-auto" id="bulkGroup"><option value="">Choose group…</option></select>
+                <button class="btn btn-sm btn-light" data-bulk="add_to_group"><i class="bi bi-folder-plus"></i>Add to group</button>
+                <button class="btn btn-sm btn-light" data-bulk="remove_from_group"><i class="bi bi-folder-minus"></i>Remove from group</button>
+                <div class="dropdown">
+                  <button class="btn btn-sm btn-light dropdown-toggle" data-bs-toggle="dropdown">Set status</button>
+                  <ul class="dropdown-menu">
+                    <li><a class="dropdown-item" href="#" data-bulk-status="active">Active</a></li>
+                    <li><a class="dropdown-item" href="#" data-bulk-status="unsubscribed">Unsubscribed</a></li>
+                    <li><a class="dropdown-item" href="#" data-bulk-status="bounced">Bounced</a></li>
+                  </ul>
+                </div>
+                <button class="btn btn-sm btn-soft-danger ms-auto" data-bulk="delete"><i class="bi bi-trash"></i>Delete</button>
+              </div>
+              <div class="table-wrap">
+                <table class="table table-hover">
+                  <thead><tr>
+                    <th class="check-col"><input class="form-check-input" type="checkbox" id="contactCheckAll"></th>
+                    <th>Contact</th><th>Company</th><th>Groups</th><th>Status</th><th>Added</th><th class="text-end">Actions</th>
+                  </tr></thead>
+                  <tbody id="contactRows"></tbody>
+                </table>
+              </div>
+              <div class="pager" id="contactPager"></div>
+            </div>
+          </div>
+          <div class="col-xxl-3 col-xl-4">
+            <div class="card mb-4">
+              <div class="card-body">
+                <div class="small-caps mb-3">Audience health</div>
+                <div class="d-flex justify-content-between mb-2"><span><span class="dot green me-2"></span>Active</span><strong id="cntActive">0</strong></div>
+                <div class="d-flex justify-content-between mb-2"><span><span class="dot me-2"></span>Unsubscribed</span><strong id="cntUnsub">0</strong></div>
+                <div class="d-flex justify-content-between"><span><span class="dot red me-2"></span>Bounced</span><strong id="cntBounced">0</strong></div>
+                <div class="form-text mt-3"><i class="bi bi-shield-check"></i> Unsubscribed and bounced contacts are suppressed automatically and never e-mailed.</div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-header"><h2>Groups</h2><button class="btn btn-sm btn-soft-primary ms-auto" id="btnAddGroup"><i class="bi bi-plus"></i>New</button></div>
+              <div id="groupList"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ======================================================== CAMPAIGNS -->
+      <section class="page" id="page-campaigns">
+        <div class="card">
+          <div class="card-header flex-wrap">
+            <div class="toolbar flex-grow-1">
+              <div class="search-box"><i class="bi bi-search"></i><input class="form-control" id="campaignSearch" placeholder="Search campaigns…"></div>
+              <select class="form-select w-auto" id="campaignStatus">
+                <option value="">All statuses</option><option value="running">Running</option><option value="paused">Paused</option>
+                <option value="draft">Draft</option><option value="stopped">Stopped</option><option value="completed">Completed</option>
+              </select>
+            </div>
+            <a class="btn btn-primary" href="#campaigns/new"><i class="bi bi-plus-lg"></i>New campaign</a>
+          </div>
+          <div id="campaignList"></div>
+        </div>
+      </section>
+
+      <!-- ======================================================== CAMPAIGN EDITOR -->
+      <section class="page" id="page-editor">
+        <form id="campaignForm" autocomplete="off" novalidate>
+          <div class="row g-4">
+            <div class="col-xl-8">
+              <div class="card mb-4">
+                <div class="card-body">
+                  <div class="row g-3">
+                    <div class="col-md-6">
+                      <label class="form-label">Campaign name *</label>
+                      <input class="form-control" name="name" maxlength="200" placeholder="e.g. Q1 Partner Outreach" required>
+                    </div>
+                    <div class="col-md-6">
+                      <label class="form-label">Start from template</label>
+                      <select class="form-select" id="editorTemplate"><option value="">— Blank —</option></select>
+                    </div>
+                    <div class="col-12">
+                      <label class="form-label">Email subject *</label>
+                      <input class="form-control" name="subject" maxlength="500" placeholder="Hi {% raw %}{{first_name|there}}{% endraw %}, a quick question" required>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="card">
+                <div class="card-header">
+                  <h2>Email body</h2>
+                  <div class="ms-auto d-flex flex-wrap gap-1 align-items-center" id="varChips">
+                    <span class="small text-muted me-1 d-none d-md-inline">Insert:</span>
+                  </div>
+                </div>
+                <div class="card-body p-0" id="campaignEditor"></div>
+              </div>
+            </div>
+            <div class="col-xl-4">
+              <div class="sticky-side">
+                <div class="card mb-4">
+                  <div class="card-header"><h2>Settings</h2><span class="ms-auto" id="editorStatus"></span></div>
+                  <div class="card-body">
+                    <div class="mb-3">
+                      <label class="form-label">Send from</label>
+                      <select class="form-select" name="smtp_account_id"><option value="">Default account</option></select>
+                    </div>
+                    <div class="form-check form-switch mb-1">
+                      <input class="form-check-input" type="checkbox" name="include_unsubscribe" id="incUnsub" checked>
+                      <label class="form-check-label" for="incUnsub">Include unsubscribe link</label>
+                    </div>
+                    <div class="form-text mb-0">Adds a footer link and a <span class="mono">List-Unsubscribe</span> header unless your body already contains <span class="mono">{% raw %}{{unsubscribe_url}}{% endraw %}</span>.</div>
+                  </div>
+                </div>
+                <div class="card mb-4">
+                  <div class="card-header"><h2>Recipients</h2><span class="ms-auto badge rounded-pill text-bg-light border" id="recipientCount">0</span></div>
+                  <div class="card-body">
+                    <div class="form-check mb-2">
+                      <input class="form-check-input" type="checkbox" id="recAll">
+                      <label class="form-check-label" for="recAll">All active contacts <span class="text-muted" id="recAllCount"></span></label>
+                    </div>
+                    <div class="small-caps mt-3 mb-2">Or choose groups</div>
+                    <div id="recGroups" class="mb-2" style="max-height:200px;overflow:auto"></div>
+                    <div class="form-text">Recipients are added when you save. Only active contacts are e-mailed and each address receives the campaign at most once.</div>
+                    <button type="button" class="btn btn-sm btn-light w-100 mt-3 d-none" id="btnViewRecipients"><i class="bi bi-list-ul"></i>View / manage recipients</button>
+                  </div>
+                </div>
+                <div class="card">
+                  <div class="card-body d-grid gap-2">
+                    <button type="submit" class="btn btn-primary"><i class="bi bi-save"></i>Save campaign</button>
+                    <div class="d-flex gap-2">
+                      <button type="button" class="btn btn-light flex-fill" id="btnPreview"><i class="bi bi-eye"></i>Preview</button>
+                      <button type="button" class="btn btn-light flex-fill" id="btnTest"><i class="bi bi-send-check"></i>Send test</button>
+                    </div>
+                    <button type="button" class="btn btn-soft-success" id="btnSaveStart"><i class="bi bi-play-fill"></i>Save &amp; start sending</button>
+                    <button type="button" class="btn btn-link btn-sm text-muted" id="btnSaveTemplate"><i class="bi bi-bookmark-plus"></i>Save as template</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </form>
+      </section>
+
+      <!-- ======================================================== TEMPLATES -->
+      <section class="page" id="page-templates">
+        <div class="d-flex mb-3 gap-2 align-items-center">
+          <div class="text-muted small">Reusable subjects and bodies you can load into any campaign.</div>
+          <button class="btn btn-primary ms-auto" id="btnNewTemplate"><i class="bi bi-plus-lg"></i>New template</button>
+        </div>
+        <div class="row g-4" id="templateGrid"></div>
+      </section>
+
+      <!-- ======================================================== AUTOMATION -->
+      <section class="page" id="page-automation">
+        <div class="row g-4">
+          <div class="col-xl-8">
+            <div class="card mb-4">
+              <div class="card-header">
+                <h2>Campaign controls</h2>
+                <span class="ms-auto small text-muted" id="scheduleState"></span>
+              </div>
+              <div id="automationCampaigns"></div>
+            </div>
+            <div class="card">
+              <div class="card-header"><h2>Sending accounts · today</h2></div>
+              <div class="card-body" id="automationAccounts"></div>
+            </div>
+          </div>
+          <div class="col-xl-4">
+            <form class="card" id="settingsForm" novalidate>
+              <div class="card-header"><h2>Automation settings</h2></div>
+              <div class="card-body">
+                <label class="form-label">Sending interval</label>
+                <div class="input-group mb-1">
+                  <input type="number" class="form-control" id="intervalValue" min="1" required>
+                  <select class="form-select" id="intervalUnit" style="max-width:130px"><option value="1">seconds</option><option value="60">minutes</option></select>
+                </div>
+                <div class="form-text mb-3">Wait between two emails from the same account. 20–60 s is a safe range for Gmail.</div>
+
+                <div class="row g-3 mb-3">
+                  <div class="col-6">
+                    <label class="form-label">Max emails / day</label>
+                    <input type="number" class="form-control" name="max_per_day" min="1" required>
+                  </div>
+                  <div class="col-6">
+                    <label class="form-label">Batch size</label>
+                    <input type="number" class="form-control" name="batch_size" min="1" required>
+                  </div>
+                  <div class="col-6">
+                    <label class="form-label">Pause after batch (s)</label>
+                    <input type="number" class="form-control" name="batch_pause_seconds" min="0" required>
+                  </div>
+                  <div class="col-6">
+                    <label class="form-label">Max retries</label>
+                    <input type="number" class="form-control" name="max_retries" min="0" max="10" required>
+                  </div>
+                  <div class="col-12">
+                    <label class="form-label">First retry delay (s)</label>
+                    <input type="number" class="form-control" name="retry_delay_seconds" min="10" required>
+                    <div class="form-text">Temporary failures are retried with exponential back-off (delay × 2ⁿ).</div>
+                  </div>
+                </div>
+                <div class="form-text mb-3"><i class="bi bi-info-circle"></i> The effective daily limit is the lower of this value and each account's own limit. Limits are never exceeded.</div>
+
+                <hr>
+                <div class="form-check form-switch mb-2">
+                  <input class="form-check-input" type="checkbox" name="schedule_enabled" id="schedEnabled">
+                  <label class="form-check-label fw-600" for="schedEnabled">Only send during a schedule</label>
+                </div>
+                <div id="schedFields">
+                  <div class="row g-2 mb-2">
+                    <div class="col-6"><label class="form-label">From</label><input type="time" class="form-control" name="schedule_start"></div>
+                    <div class="col-6"><label class="form-label">To</label><input type="time" class="form-control" name="schedule_end"></div>
+                  </div>
+                  <div class="d-flex flex-wrap gap-1" id="schedDays"></div>
+                  <div class="form-text">Uses this computer's local time.</div>
+                </div>
+              </div>
+              <div class="card-footer bg-transparent border-top p-3">
+                <button class="btn btn-primary w-100" type="submit"><i class="bi bi-check2"></i>Save settings</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- ======================================================== LOGS -->
+      <section class="page" id="page-logs">
+        <div class="card">
+          <div class="card-header flex-wrap">
+            <div class="toolbar flex-grow-1">
+              <div class="search-box"><i class="bi bi-search"></i><input class="form-control" id="logSearch" placeholder="Search recipient, subject, campaign…"></div>
+              <select class="form-select w-auto" id="logStatus">
+                <option value="">All statuses</option><option value="sent">Sent</option><option value="failed">Failed</option>
+                <option value="retry">Retry / paused</option><option value="test">Test</option>
+              </select>
+              <select class="form-select w-auto" id="logCampaign"><option value="">All campaigns</option></select>
+              <input type="date" class="form-control w-auto" id="logFrom" title="From date">
+              <input type="date" class="form-control w-auto" id="logTo" title="To date">
+            </div>
+            <button class="btn btn-soft-primary" id="btnExportLogs"><i class="bi bi-file-earmark-excel"></i>Export to Excel</button>
+          </div>
+          <div class="px-3 py-2 border-bottom d-flex gap-2 flex-wrap" id="logCounts"></div>
+          <div class="table-wrap">
+            <table class="table table-hover">
+              <thead><tr><th>Recipient</th><th>Campaign</th><th>Subject</th><th>Date &amp; time</th><th>Status</th><th>Retries</th><th>Error</th></tr></thead>
+              <tbody id="logRows"></tbody>
+            </table>
+          </div>
+          <div class="pager" id="logPager"></div>
+        </div>
+      </section>
+
+      <!-- ======================================================== ACCOUNTS -->
+      <section class="page" id="page-accounts">
+        <div class="row g-4 mb-4" id="accountGrid"></div>
+        <div class="card">
+          <div class="card-header"><h2>Connect a sending account</h2></div>
+          <div class="card-body">
+            <div class="row g-3">
+              <div class="col-md-4">
+                <button class="setup-option" data-new-account="gmail_smtp">
+                  <div class="d-flex gap-3"><div class="provider-icon tone-red" style="width:44px;height:44px;border-radius:12px;display:grid;place-items:center"><i class="bi bi-google"></i></div>
+                  <div><div class="fw-600">Gmail · App Password</div><div class="small text-muted">Quickest setup. SMTP with a 16-character App Password (2-Step Verification required).</div></div></div>
+                </button>
+              </div>
+              <div class="col-md-4">
+                <button class="setup-option" data-new-account="gmail_api">
+                  <div class="d-flex gap-3"><div class="tone-indigo" style="width:44px;height:44px;border-radius:12px;display:grid;place-items:center"><i class="bi bi-shield-lock"></i></div>
+                  <div><div class="fw-600">Gmail API · OAuth 2.0</div><div class="small text-muted">Most secure. Sign in with Google; requires a Google Cloud OAuth client file.</div></div></div>
+                </button>
+              </div>
+              <div class="col-md-4">
+                <button class="setup-option" data-new-account="smtp">
+                  <div class="d-flex gap-3"><div class="tone-slate" style="width:44px;height:44px;border-radius:12px;display:grid;place-items:center"><i class="bi bi-hdd-network"></i></div>
+                  <div><div class="fw-600">Other SMTP server</div><div class="small text-muted">Outlook/Office 365, Zoho, your hosting provider, Amazon SES, SendGrid, Mailgun…</div></div></div>
+                </button>
+              </div>
+            </div>
+            <div class="help-box mt-4">
+              <strong><i class="bi bi-lightbulb"></i> Credentials are safe</strong> — passwords and OAuth tokens are encrypted in your local database (or kept only in your <code>.env</code> file) and are never sent to the browser or written to logs.
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<!-- ============================================================ MODALS -->
+<!-- Confirm -->
+<div class="modal fade" id="confirmModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered" style="max-width:420px">
+    <div class="modal-content">
+      <div class="modal-body p-4">
+        <div class="confirm-icon" id="confirmIcon"></div>
+        <h5 class="fw-bold mb-2" id="confirmTitle"></h5>
+        <div class="text-muted" id="confirmText"></div>
+      </div>
+      <div class="modal-footer border-0 pt-0 px-4 pb-4">
+        <button class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+        <button class="btn btn-primary" id="confirmOk">Confirm</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Contact -->
+<div class="modal fade" id="contactModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <form class="modal-content" id="contactForm" novalidate>
+      <div class="modal-header"><h5 class="modal-title" id="contactModalTitle">Add contact</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <input type="hidden" name="id">
+        <div class="row g-3">
+          <div class="col-12"><label class="form-label">E-mail *</label><input class="form-control" type="email" name="email" required maxlength="254"></div>
+          <div class="col-12"><label class="form-label">Full name</label><input class="form-control" name="name" maxlength="255"></div>
+          <div class="col-6"><label class="form-label">First name</label><input class="form-control" name="first_name" maxlength="120"></div>
+          <div class="col-6"><label class="form-label">Last name</label><input class="form-control" name="last_name" maxlength="120"></div>
+          <div class="col-12"><label class="form-label">Company</label><input class="form-control" name="company" maxlength="255"></div>
+          <div class="col-12"><label class="form-label">Status</label>
+            <select class="form-select" name="status"><option value="active">Active</option><option value="unsubscribed">Unsubscribed</option><option value="bounced">Bounced</option></select>
+            <div class="form-text">Only set a contact back to <em>Active</em> if they have agreed to receive emails again.</div>
+          </div>
+          <div class="col-12"><label class="form-label">Groups</label><div id="contactGroupChecks" class="d-flex flex-wrap gap-2"></div></div>
+        </div>
+      </div>
+      <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button><button class="btn btn-primary" type="submit">Save contact</button></div>
+    </form>
+  </div>
+</div>
+
+<!-- Group -->
+<div class="modal fade" id="groupModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered" style="max-width:440px">
+    <form class="modal-content" id="groupForm" novalidate>
+      <div class="modal-header"><h5 class="modal-title" id="groupModalTitle">New group</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <input type="hidden" name="id">
+        <div class="mb-3"><label class="form-label">Name *</label><input class="form-control" name="name" maxlength="150" required></div>
+        <div><label class="form-label">Description</label><textarea class="form-control" name="description" rows="2" maxlength="500"></textarea></div>
+      </div>
+      <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button><button class="btn btn-primary" type="submit">Save group</button></div>
+    </form>
+  </div>
+</div>
+
+<!-- Import -->
+<div class="modal fade" id="importModal" tabindex="-1" data-bs-backdrop="static">
+  <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title">Import contacts</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <div class="steps">
+          <div class="step" data-step="1"><span class="n">1</span>Upload file</div>
+          <div class="step" data-step="2"><span class="n">2</span>Map columns</div>
+          <div class="step" data-step="3"><span class="n">3</span>Result</div>
+        </div>
+        <div data-pane="1">
+          <label class="dropzone d-block" id="dropzone">
+            <i class="bi bi-cloud-arrow-up"></i>
+            <div class="fw-600 mt-2">Drop your Excel or CSV file here</div>
+            <div class="small text-muted">or click to browse · .xlsx, .xlsm, .csv · max 16 MB</div>
+            <input type="file" id="importFile" accept=".xlsx,.xlsm,.csv,.txt" hidden>
+          </label>
+          <div class="form-text mt-3"><i class="bi bi-info-circle"></i> The e-mail column is detected automatically. Name, first/last name and company columns are recognised too; other columns become personalisation fields (e.g. a <span class="mono">City</span> column → <span class="mono">{% raw %}{{city}}{% endraw %}</span>).</div>
+          <div class="alert alert-warning small mt-3 mb-0"><i class="bi bi-shield-exclamation"></i> Only import contacts who have consented to, or otherwise have a valid legal basis for, receiving your emails.</div>
+        </div>
+        <div data-pane="2" class="d-none">
+          <div class="d-flex align-items-center gap-2 mb-3"><i class="bi bi-file-earmark-spreadsheet text-success fs-4"></i><div><div class="fw-600" id="importFileName"></div><div class="small text-muted" id="importRowCount"></div></div></div>
+          <div class="row g-3 mb-3" id="importMapping"></div>
+          <div class="small-caps mb-2">Preview</div>
+          <div class="table-wrap border rounded-3 mb-3" style="max-height:220px"><table class="table table-sm small mb-0" id="importPreview"></table></div>
+          <div class="row g-3">
+            <div class="col-md-6"><label class="form-label">Add to existing group</label><select class="form-select" id="importGroup"><option value="">— None —</option></select></div>
+            <div class="col-md-6"><label class="form-label">…or create a new group</label><input class="form-control" id="importNewGroup" maxlength="150" placeholder="e.g. Trade show leads 2026"></div>
+            <div class="col-12"><div class="form-check"><input class="form-check-input" type="checkbox" id="importUpdate"><label class="form-check-label" for="importUpdate">Update names/company of contacts that already exist</label></div></div>
+          </div>
+        </div>
+        <div data-pane="3" class="d-none" id="importResult"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-light" data-bs-dismiss="modal" id="importCancel">Cancel</button>
+        <button type="button" class="btn btn-primary d-none" id="importCommit"><i class="bi bi-check2-circle"></i>Import contacts</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Account -->
+<div class="modal fade" id="accountModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered modal-lg">
+    <form class="modal-content" id="accountForm" novalidate autocomplete="off">
+      <div class="modal-header"><h5 class="modal-title" id="accountModalTitle">Sending account</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <input type="hidden" name="id"><input type="hidden" name="provider">
+        <div id="accountHelp" class="mb-3"></div>
+        <div class="row g-3">
+          <div class="col-md-6"><label class="form-label">Account name *</label><input class="form-control" name="name" maxlength="150" required placeholder="e.g. Sales Gmail"></div>
+          <div class="col-md-6"><label class="form-label">Daily sending limit *</label><input class="form-control" type="number" name="daily_limit" min="1" required>
+            <div class="form-text" id="limitHint">Gmail: ~500/day (free), ~2,000/day (Workspace). Stay below it.</div></div>
+          <div class="col-md-6"><label class="form-label">From name</label><input class="form-control" name="from_name" maxlength="150" placeholder="Your Name or Company"></div>
+          <div class="col-md-6"><label class="form-label">From e-mail *</label><input class="form-control" type="email" name="from_email" required></div>
+          <div class="col-md-6"><label class="form-label">Reply-To (optional)</label><input class="form-control" type="email" name="reply_to"></div>
+          <div class="col-md-6 d-flex align-items-end"><div class="form-check form-switch mb-2"><input class="form-check-input" type="checkbox" name="is_active" id="accActive" checked><label class="form-check-label" for="accActive">Account enabled</label></div></div>
+        </div>
+        <div id="smtpFields" class="row g-3 mt-1">
+          <div class="col-12"><hr class="my-1"><div class="small-caps">SMTP connection</div></div>
+          <div class="col-md-6"><label class="form-label">SMTP host *</label><input class="form-control" name="host" placeholder="smtp.gmail.com"></div>
+          <div class="col-md-3"><label class="form-label">Port *</label><input class="form-control" type="number" name="port" placeholder="587"></div>
+          <div class="col-md-3"><label class="form-label">Security</label><select class="form-select" name="security"><option value="starttls">STARTTLS</option><option value="ssl">SSL/TLS</option><option value="none">None</option></select></div>
+          <div class="col-md-6"><label class="form-label">Username</label><input class="form-control" name="username" autocomplete="off"></div>
+          <div class="col-md-6"><label class="form-label">Password / App Password</label><input class="form-control" type="password" name="password" autocomplete="new-password"><div class="form-text" id="pwHint"></div></div>
+        </div>
+      </div>
+      <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button><button class="btn btn-primary" type="submit">Save account</button></div>
+    </form>
+  </div>
+</div>
+
+<!-- Preview -->
+<div class="modal fade" id="previewModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered modal-xl">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Email preview</h5>
+        <div class="ms-auto d-flex gap-2 align-items-center me-3">
+          <select class="form-select form-select-sm" id="previewContact" style="max-width:260px"></select>
+          <div class="btn-group btn-group-sm">
+            <button class="btn btn-light active" data-preview-mode="desktop" title="Desktop"><i class="bi bi-display"></i></button>
+            <button class="btn btn-light" data-preview-mode="mobile" title="Mobile"><i class="bi bi-phone"></i></button>
+            <button class="btn btn-light" data-preview-mode="text" title="Plain text"><i class="bi bi-text-left"></i></button>
+          </div>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body bg-light">
+        <div class="preview-meta mb-3"><div><span class="text-muted">To:</span> <span id="previewTo"></span></div><div><span class="text-muted">Subject:</span> <strong id="previewSubject"></strong></div></div>
+        <iframe class="preview-frame" id="previewFrame" sandbox="allow-popups allow-popups-to-escape-sandbox" title="Email preview"></iframe>
+        <pre class="preview-frame p-3 d-none bg-white" id="previewText" style="white-space:pre-wrap;overflow:auto"></pre>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Test email -->
+<div class="modal fade" id="testModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered" style="max-width:460px">
+    <form class="modal-content" id="testForm" novalidate>
+      <div class="modal-header"><h5 class="modal-title">Send a test email</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <div class="mb-3"><label class="form-label">Send test to *</label><input class="form-control" type="email" name="to" required placeholder="you@company.com"></div>
+        <div class="mb-1"><label class="form-label">Personalise as contact</label><select class="form-select" name="contact_id" id="testContact"></select></div>
+        <div class="form-text">The subject is prefixed with [TEST]. Test emails count towards the account's daily limit.</div>
+      </div>
+      <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button><button class="btn btn-primary" type="submit"><i class="bi bi-send"></i>Send test</button></div>
+    </form>
+  </div>
+</div>
+
+<!-- Template editor -->
+<div class="modal fade" id="templateModal" tabindex="-1" data-bs-backdrop="static">
+  <div class="modal-dialog modal-dialog-centered modal-xl">
+    <form class="modal-content" id="templateForm" novalidate>
+      <div class="modal-header"><h5 class="modal-title" id="templateModalTitle">Template</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <input type="hidden" name="id">
+        <div class="row g-3 mb-3">
+          <div class="col-md-5"><label class="form-label">Template name *</label><input class="form-control" name="name" maxlength="150" required></div>
+          <div class="col-md-7"><label class="form-label">Subject</label><input class="form-control" name="subject" maxlength="500"></div>
+        </div>
+        <div id="templateEditor"></div>
+      </div>
+      <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button><button class="btn btn-primary" type="submit">Save template</button></div>
+    </form>
+  </div>
+</div>
+
+<!-- Recipients -->
+<div class="modal fade" id="recipientsModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered modal-xl">
+    <div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title" id="recipientsTitle">Recipients</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="px-3 py-2 border-bottom toolbar">
+        <div class="search-box"><i class="bi bi-search"></i><input class="form-control form-control-sm" id="recSearch" placeholder="Search…"></div>
+        <select class="form-select form-select-sm w-auto" id="recStatus">
+          <option value="">All</option><option value="not_queued">Not queued yet</option><option value="pending">Pending</option><option value="sent">Sent</option>
+          <option value="failed">Failed</option><option value="suppressed">Suppressed</option><option value="cancelled">Cancelled</option>
+        </select>
+        <button class="btn btn-sm btn-soft-danger ms-auto" id="recRemoveSel"><i class="bi bi-x-lg"></i>Remove selected</button>
+      </div>
+      <div class="table-wrap" style="max-height:60vh">
+        <table class="table table-hover table-sm">
+          <thead><tr><th class="check-col"><input type="checkbox" class="form-check-input" id="recCheckAll"></th><th>Recipient</th><th>Contact</th><th>Queue status</th><th>Retries</th><th>Sent at</th><th>Last error</th></tr></thead>
+          <tbody id="recRows"></tbody>
+        </table>
+      </div>
+      <div class="pager" id="recPager"></div>
+    </div>
+  </div>
+</div>
+
+<div class="toast-container position-fixed top-0 end-0 p-3" id="toasts"></div>
+
+<script src="{{ url_for('static', filename='vendor/bootstrap/bootstrap.bundle.min.js') }}"></script>
+<script src="{{ url_for('static', filename='vendor/chartjs/chart.umd.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/core.js') }}"></script>
+<script src="{{ url_for('static', filename='js/editor.js') }}"></script>
+<script src="{{ url_for('static', filename='js/pages.js') }}"></script>
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>

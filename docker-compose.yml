@@ -1,0 +1,64 @@
+# Cloud deployment: app + MySQL + Caddy (automatic HTTPS).
+#   docker compose up -d --build
+# All settings come from the .env file next to this file (see DEPLOY.md).
+services:
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${DB_NAME:-email_automation}
+      MYSQL_USER: ${DB_USER:?set DB_USER in .env}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?set DB_ROOT_PASSWORD in .env}
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DB_HOST: db
+      DB_PORT: "3306"
+      APP_HOST: 0.0.0.0
+      APP_PORT: "5000"
+      APP_BASE_URL: https://${DOMAIN:?set DOMAIN in .env}
+      TRUST_PROXY: "1"
+      OPEN_BROWSER: "false"
+      GOOGLE_CLIENT_SECRETS_FILE: secrets/credentials.json
+    volumes:
+      - app_instance:/app/instance
+      - app_uploads:/app/uploads
+      - ./secrets:/app/secrets:ro
+    depends_on:
+      db:
+        condition: service_healthy
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - app
+
+volumes:
+  mysql_data:
+  app_instance:
+  app_uploads:
+  caddy_data:
+  caddy_config:

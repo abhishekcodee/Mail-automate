@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  {% include "_head.html" %}
+  <title>{{ 'Create admin account' if mode == 'setup' else 'Sign in' }} · Email Automation</title>
+</head>
+<body>
+<div class="auth-wrap">
+  <div class="auth-hero">
+    <div class="brand p-0">
+      <div class="brand-logo"><i class="bi bi-send-fill"></i></div>
+      <div><div class="brand-name">Email Automation</div><div class="brand-sub">Email Automation · Localhost</div></div>
+    </div>
+    <div style="position:relative;z-index:1">
+      <h1 class="mb-4">Send personalised email campaigns, one message at a time.</h1>
+      <div class="feat"><i class="bi bi-file-earmark-spreadsheet"></i><div>Import thousands of contacts from Excel or CSV with automatic validation and de-duplication.</div></div>
+      <div class="feat"><i class="bi bi-speedometer2"></i><div>Queue-based sending that respects your provider's limits, intervals and schedule.</div></div>
+      <div class="feat"><i class="bi bi-shield-check"></i><div>Unsubscribe links, bounce suppression and complete sending history.</div></div>
+    </div>
+    <div class="small" style="color:#818cf8;position:relative;z-index:1">Runs entirely on your computer · http://127.0.0.1:5000</div>
+  </div>
+  <div class="auth-form">
+    <div class="auth-card">
+      {% if mode == 'setup' %}
+        <span class="badge rounded-pill text-bg-light border mb-3">First-time setup</span>
+        <h2 class="mb-1">Create your admin account</h2>
+        <p class="text-muted mb-4">This account protects the dashboard. It is stored only in your local MySQL database.</p>
+      {% else %}
+        <h2 class="mb-1">Welcome back</h2>
+        <p class="text-muted mb-4">Sign in to manage your campaigns.</p>
+      {% endif %}
+
+      {% if error %}<div class="alert alert-danger py-2 small d-flex gap-2"><i class="bi bi-exclamation-circle"></i>{{ error }}</div>{% endif %}
+
+      <form method="post" autocomplete="on">
+        <input type="hidden" name="csrf_token" value="{{ csrf }}">
+        {% if mode == 'setup' and need_code %}
+        <div class="mb-3">
+          <label class="form-label">Setup code</label>
+          <input class="form-control" type="password" name="setup_code" required autocomplete="off">
+          <div class="form-text">The <code>SETUP_CODE</code> value from the server's <code>.env</code> file.</div>
+        </div>
+        {% endif %}
+        {% if mode == 'setup' %}
+        <div class="mb-3">
+          <label class="form-label">Full name</label>
+          <input class="form-control" name="name" value="{{ form.name }}" required maxlength="120" autofocus>
+        </div>
+        {% endif %}
+        <div class="mb-3">
+          <label class="form-label">E-mail</label>
+          <input class="form-control" type="email" name="email" value="{{ form.email }}" required {% if mode != 'setup' %}autofocus{% endif %}>
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Password</label>
+          <input class="form-control" type="password" name="password" required {% if mode == 'setup' %}minlength="{{ min_password }}" autocomplete="new-password"{% else %}autocomplete="current-password"{% endif %}>
+          {% if mode == 'setup' %}<div class="form-text">At least {{ min_password }} characters.</div>{% endif %}
+        </div>
+        {% if mode == 'setup' %}
+        <div class="mb-4">
+          <label class="form-label">Confirm password</label>
+          <input class="form-control" type="password" name="confirm" required minlength="{{ min_password }}" autocomplete="new-password">
+        </div>
+        {% endif %}
+        <button class="btn btn-primary w-100 py-2" type="submit">
+          {{ 'Create account & continue' if mode == 'setup' else 'Sign in' }} <i class="bi bi-arrow-right"></i>
+        </button>
+      </form>
+    </div>
+  </div>
+</div>
+</body>
+</html>
