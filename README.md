@@ -9,7 +9,7 @@ or online 24/7 on a cloud server that you can use from your phone
 | ![Dashboard](docs/screenshots/02-dashboard.jpg) | ![Campaigns](docs/screenshots/05-campaigns.jpg) | ![Phone](docs/screenshots/12-mobile-dashboard.jpg) | ![Dark](docs/screenshots/13-dark-dashboard.jpg) |
 
 **Quick links:** [Windows install](#windows-installation-step-by-step) ·
-[Free online hosting](DEPLOY.md#free-option-oracle-cloud-always-free--duckdns-0) ·
+[Free online hosting](DEPLOY.md#free-option-oracle-cloud-always-free-0) ·
 [Connect Gmail](#connecting-an-email-account)
 Upload an Excel/CSV list of contacts, write a personalised email, and the
 background worker sends it **one message at a time**, respecting your sending

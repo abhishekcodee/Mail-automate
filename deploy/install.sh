@@ -61,10 +61,10 @@ if [ ! -f .env ]; then
   say "Creating .env"
   public_ip=$(curl -fsS --max-time 5 https://api.ipify.org || echo "<this server's IP>")
   echo "Your domain must already point to this server (${public_ip})."
-  echo "Free option: a subdomain from https://www.duckdns.org"
-  domain=""
+  echo "Use a subdomain such as mail.wokhman.in (add an A record for it at your DNS provider)."
+  domain="${DOMAIN:-}"
   while ! printf '%s' "$domain" | grep -Eq '^[A-Za-z0-9.-]+\.[A-Za-z]{2,}$'; do
-    read -r -p "Domain (e.g. mymail.duckdns.org): " domain
+    read -r -p "Domain (e.g. mail.wokhman.in): " domain
     domain="${domain#http://}"; domain="${domain#https://}"; domain="${domain%%/*}"
   done
   setup_code=$(rand 12)

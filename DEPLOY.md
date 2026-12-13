@@ -21,10 +21,10 @@ is about $10 a year, or you can use a free subdomain (see step 2).
 
 ---
 
-## Free option: Oracle Cloud "Always Free" + DuckDNS ($0)
+## Free option: Oracle Cloud "Always Free" ($0)
 
-Oracle Cloud gives every account a small server that is **free with no time limit**,
-and DuckDNS gives free subdomains. Together that's $0 a month.
+Oracle Cloud gives every account a small server that is **free with no time limit**.
+Use a subdomain of a domain you already own (or a free DuckDNS name). That's $0 a month.
 
 > **Why not Render, Railway, Vercel, Netlify and similar?** Their free plans either put
 > the app to sleep when nobody visits, or can't run a background process or MySQL at all.
@@ -48,11 +48,28 @@ and DuckDNS gives free subdomains. Together that's $0 a month.
    - Source CIDR `0.0.0.0/0`, IP protocol TCP, destination port **80**
    - Source CIDR `0.0.0.0/0`, IP protocol TCP, destination port **443**
 
-**B. Get a free domain**
+**B. Point your domain at the server**
 
-1. Sign in at <https://www.duckdns.org>, create a subdomain such as `mycompany-mail`.
-2. Put the server's public IP in **current ip** and click **update ip**.
-   Your address is now `mycompany-mail.duckdns.org`.
+Use a **subdomain**, e.g. `mail.wokhman.in`, so your main website keeps working.
+
+- **Domain at GoDaddy (DNS managed by GoDaddy):** GoDaddy → **My Products → Domains →
+  wokhman.in → DNS → Add New Record**:
+  - Type **A**
+  - Name **`mail`**
+  - Value: the server's **public IP**
+  - TTL: 1/2 hour
+
+  Save.
+- **Domain on Cloudflare (zone status *Active*):** **DNS → Add record**:
+  - Type **A**
+  - Name **`mail`**
+  - IPv4: the server IP
+  - **Proxy status: DNS only (grey cloud)**. Caddy handles HTTPS itself, and the orange
+    proxy would hide visitors' real IPs from the login lockout.
+- **No domain?** A free DuckDNS subdomain works too: create one at
+  <https://www.duckdns.org> and set it to the server IP.
+
+Wait a few minutes until `ping mail.wokhman.in` shows the server IP.
 
 **C. Install (about 5 minutes)**
 
@@ -74,7 +91,7 @@ sudo bash deploy/install.sh
 The installer:
 - installs Docker,
 - opens ports 80/443 in the server's own firewall,
-- asks for your DuckDNS domain,
+- asks for your domain (e.g. `mail.wokhman.in`),
 - generates all passwords and keys into `.env`,
 - starts everything.
 
